@@ -203,3 +203,55 @@ Test réalisé le 26 novembre 2026 sous Windows 11 avec Docker Desktop (WSL 2), 
 ---
 
 Réalisé par **MEDOUNE BADIANE** · Projet fil rouge DevOps · M2RT
+
+---
+
+## Intégration continue (CI/CD) avec Jenkins
+
+Le pipeline est décrit dans le fichier [`Jenkinsfile`](Jenkinsfile), à la racine du dépôt (pipeline déclaratif).
+
+### Le job Jenkins
+
+| Réglage | Valeur |
+|---|---|
+| Type de job | Pipeline |
+| Définition | Pipeline script from SCM |
+| SCM | Git |
+| Dépôt | https://github.com/medounebadiane/projet_fil_rouge_devops.git |
+| Branche | `*/main` |
+| Chemin du script | `Jenkinsfile` |
+
+### Mode de déclenchement
+
+Le job est déclenché **automatiquement par un webhook GitHub** à chaque push sur la branche `main` :
+
+1. Dans le job Jenkins : *Build Triggers* → cocher **GitHub hook trigger for GITScm polling**.
+2. Dans GitHub : *Settings* → *Webhooks* → *Add webhook*
+   - Payload URL : `http://<adresse-de-jenkins>/github-webhook/`
+   - Content type : `application/json`
+   - Événement : *Just the push event*
+3. Jenkins étant installé en local, son adresse doit être joignable depuis Internet pour que GitHub puisse l'appeler
+   (par exemple avec un tunnel comme ngrok, dont l'adresse publique sert de Payload URL).
+
+Le job peut aussi être lancé à la main avec **Build Now**.
+
+### Étapes du pipeline
+
+| Étape | Rôle | État |
+|---|---|---|
+| Checkout | Récupère le dépôt GitHub sur la branche `main` | En place |
+| Préparation de la configuration | Fournit le `.env` depuis un credential Jenkins, sans le commiter | À venir |
+| Build | Construit les images frontend et backend, taguées avec le numéro du build | À venir |
+| Deploy | Lance l'application avec Docker Compose | À venir |
+| Smoke test | Vérifie que le frontend et le point de santé répondent | À venir |
+| Push | Publie les images sur Docker Hub si tout a réussi | À venir |
+| Notification et nettoyage | Résultat dans la console et par e-mail, déconnexion de Docker Hub | À venir |
+
+### Credentials Jenkins prévus
+
+Aucun secret n'est stocké dans le dépôt. Ils sont enregistrés dans Jenkins (*Manage Jenkins* → *Credentials*) :
+
+| ID | Type | Contenu |
+|---|---|---|
+| `dockerhub-creds` | Username with password | Identifiant et token Docker Hub |
+| `fil-rouge-env` | Secret file | Le fichier `.env` de l'application (mot de passe PostgreSQL) |
