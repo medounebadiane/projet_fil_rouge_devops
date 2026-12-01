@@ -8,11 +8,18 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '10'))
         // Empêche deux builds de tourner en même temps (ils utiliseraient les mêmes ports)
         disableConcurrentBuilds()
+        // Le dépôt est récupéré une seule fois, dans l'étape Checkout
+        skipDefaultCheckout()
     }
 
     environment {
+        // Compte Docker Hub qui recevra les images
+        DOCKERHUB_USER = 'medoune24'
         // Tag des images : le numéro du build Jenkins (identifiable et unique)
         IMAGE_TAG = "${env.BUILD_NUMBER}"
+        VOTE_IMAGE   = "${DOCKERHUB_USER}/fil-rouge-vote"
+        RESULT_IMAGE = "${DOCKERHUB_USER}/fil-rouge-result"
+        WORKER_IMAGE = "${DOCKERHUB_USER}/fil-rouge-worker"
     }
 
     stages {
@@ -23,6 +30,19 @@ pipeline {
                     def scmVars = checkout scm
                     echo "Dépôt récupéré : branche ${scmVars.GIT_BRANCH}, commit ${scmVars.GIT_COMMIT}"
                 }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                echo "Construction des images avec le tag ${IMAGE_TAG}"
+                // Frontend : page de vote (étape de production du Dockerfile)
+                sh 'docker build --target final -t $VOTE_IMAGE:$IMAGE_TAG ./vote'
+                // Frontend : page des résultats
+                sh 'docker build -t $RESULT_IMAGE:$IMAGE_TAG ./result'
+                // Backend : worker
+                sh 'docker build -t $WORKER_IMAGE:$IMAGE_TAG ./worker'
+                sh 'docker images --filter "reference=$DOCKERHUB_USER/fil-rouge-*"'
             }
         }
     }
