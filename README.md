@@ -241,7 +241,7 @@ Le job peut aussi être lancé à la main avec **Build Now**.
 |---|---|---|
 | Checkout | Récupère le dépôt GitHub sur la branche `main` | En place |
 | Préparation de la configuration | Fournit le `.env` depuis un credential Jenkins, sans le commiter | À venir |
-| Build | Construit les images frontend et backend, taguées avec le numéro du build | À venir |
+| Build | Construit les images frontend (vote, result) et backend (worker), taguées avec le numéro du build | En place |
 | Deploy | Lance l'application avec Docker Compose | À venir |
 | Smoke test | Vérifie que le frontend et le point de santé répondent | À venir |
 | Push | Publie les images sur Docker Hub si tout a réussi | À venir |
@@ -255,3 +255,26 @@ Aucun secret n'est stocké dans le dépôt. Ils sont enregistrés dans Jenkins (
 |---|---|---|
 | `dockerhub-creds` | Username with password | Identifiant et token Docker Hub |
 | `fil-rouge-env` | Secret file | Le fichier `.env` de l'application (mot de passe PostgreSQL) |
+
+### Installation de Jenkins
+
+Jenkins tourne en local dans un conteneur Docker, construit à partir de [`jenkins/Dockerfile`](jenkins/Dockerfile)
+(Jenkins LTS avec le client Docker et Docker Compose). Il pilote le Docker de la machine grâce au socket Docker partagé.
+
+```bash
+docker build -t jenkins-fil-rouge ./jenkins
+docker run -d --name jenkins -u root -p 9090:8080 -p 50000:50000 \
+  -v jenkins_home:/var/jenkins_home \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  --restart unless-stopped jenkins-fil-rouge
+```
+
+Interface : http://localhost:9090 (le port 8080 reste libre pour la page de vote).
+
+### Images construites
+
+| Image | Rôle | Tag |
+|---|---|---|
+| `medoune24/fil-rouge-vote` | Frontend : page de vote | numéro du build Jenkins |
+| `medoune24/fil-rouge-result` | Frontend : page des résultats | numéro du build Jenkins |
+| `medoune24/fil-rouge-worker` | Backend : traitement des votes | numéro du build Jenkins |
