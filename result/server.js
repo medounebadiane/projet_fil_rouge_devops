@@ -76,6 +76,11 @@ function collectVotesFromResult(result) {
 app.use(cookieParser());
 app.use(express.urlencoded());
 // Le nom de l'auteur est envoyé à la page des résultats
+// Point de santé de l'API, utilisé par le smoke test du pipeline
+app.get('/health', function (req, res) {
+  res.json({ status: 'ok' });
+});
+
 app.get('/config', function (req, res) {
   res.json({ auteur: auteur });
 });
