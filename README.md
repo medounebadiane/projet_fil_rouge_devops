@@ -240,11 +240,11 @@ Le job peut aussi être lancé à la main avec **Build Now**.
 | Étape | Rôle | État |
 |---|---|---|
 | Checkout | Récupère le dépôt GitHub sur la branche `main` | En place |
-| Préparation de la configuration | Fournit le `.env` depuis un credential Jenkins, sans le commiter | À venir |
+| Préparation de la configuration | Fournit le `.env` depuis un credential Jenkins, sans le commiter | En place |
 | Build | Construit les images frontend (vote, result) et backend (worker), taguées avec le numéro du build | En place |
-| Deploy | Lance l'application avec Docker Compose | À venir |
-| Smoke test | Vérifie que le frontend et le point de santé répondent | À venir |
-| Push | Publie les images sur Docker Hub si tout a réussi | À venir |
+| Deploy | Lance l'application avec Docker Compose | En place |
+| Smoke test | Vérifie que le frontend et le point de santé répondent | En place |
+| Push | Publie les images sur Docker Hub si tout a réussi | En place |
 | Notification et nettoyage | Résultat dans la console et par e-mail, déconnexion de Docker Hub | À venir |
 
 ### Credentials Jenkins prévus
@@ -278,3 +278,35 @@ Interface : http://localhost:9090 (le port 8080 reste libre pour la page de vote
 | `medoune24/fil-rouge-vote` | Frontend : page de vote | numéro du build Jenkins |
 | `medoune24/fil-rouge-result` | Frontend : page des résultats | numéro du build Jenkins |
 | `medoune24/fil-rouge-worker` | Backend : traitement des votes | numéro du build Jenkins |
+
+### Configuration des credentials
+
+Dans Jenkins : *Administrer Jenkins* → *Credentials* → *System* → *Global credentials* → *Add Credentials*.
+
+- `dockerhub-creds` (*Username with password*) : identifiant Docker Hub et **token d'accès** (Read & Write),
+  créé dans Docker Hub → *Account settings* → *Personal access tokens*.
+- `fil-rouge-env` (*Secret file*) : le fichier `.env` de l'application, créé à partir de `.env.example`.
+
+Le pipeline copie ce fichier dans l'espace de travail le temps du build, puis le supprime (étape de nettoyage).
+Les secrets n'apparaissent ni dans le dépôt, ni dans le Jenkinsfile, ni dans la console (Jenkins les masque).
+
+### Déploiement et smoke tests
+
+Le pipeline déploie l'application avec Docker Compose sous le nom de projet `fil-rouge-ci`, sur des ports dédiés
+pour ne pas gêner l'application lancée à la main :
+
+| Vérification | URL testée par Jenkins | Résultat attendu |
+|---|---|---|
+| Frontend (page de vote) | http://localhost:18080/ | Code 200 et bandeau « Bienvenue » |
+| Point de santé de l'API (service result) | http://localhost:18081/health | `{"status":"ok"}` |
+
+Jenkins tournant dans un conteneur, il joint ces ports par `host.docker.internal` au lieu de `localhost`.
+En cas d'échec, le déploiement de test est arrêté (`docker compose down -v`).
+
+### Publication sur Docker Hub
+
+Si toutes les étapes précédentes réussissent, les images sont publiées avec le **numéro du build** et le tag **latest** :
+
+- https://hub.docker.com/r/medoune24/fil-rouge-vote
+- https://hub.docker.com/r/medoune24/fil-rouge-result
+- https://hub.docker.com/r/medoune24/fil-rouge-worker
