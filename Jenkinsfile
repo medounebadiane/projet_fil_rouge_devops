@@ -107,14 +107,36 @@ pipeline {
         always {
             echo "Job ${env.JOB_NAME} - build #${env.BUILD_NUMBER} : ${currentBuild.currentResult}"
         }
+        success {
+            script { notifier('SUCCÈS') }
+        }
         failure {
             // En cas d'échec, on arrête le déploiement de test
             sh 'docker compose down -v --remove-orphans || true'
+            script { notifier('ÉCHEC') }
         }
         cleanup {
             // Nettoyage systématique : déconnexion de Docker Hub et suppression du .env
             sh 'docker logout || true'
             sh 'rm -f .env'
         }
+    }
+}
+
+// Notification : message clair dans la console et e-mail (nom du job, numéro du build, résultat).
+// L'adresse est définie dans Jenkins (variable NOTIF_EMAIL), jamais dans le dépôt.
+def notifier(String statut) {
+    def sujet = "[Jenkins] ${env.JOB_NAME} #${env.BUILD_NUMBER} : ${statut}"
+    def corps = "Job : ${env.JOB_NAME}\nBuild : #${env.BUILD_NUMBER}\nRésultat : ${statut}\nDétails : ${env.BUILD_URL}"
+    echo "NOTIFICATION - ${sujet}"
+    if (env.NOTIF_EMAIL) {
+        try {
+            mail to: env.NOTIF_EMAIL, subject: sujet, body: corps
+            echo 'Notification envoyée par e-mail'
+        } catch (err) {
+            echo "E-mail non envoyé : ${err.message}"
+        }
+    } else {
+        echo 'NOTIF_EMAIL non défini dans Jenkins : notification console uniquement'
     }
 }
