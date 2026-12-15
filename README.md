@@ -310,3 +310,24 @@ Si toutes les étapes précédentes réussissent, les images sont publiées avec
 - https://hub.docker.com/r/medoune24/fil-rouge-vote
 - https://hub.docker.com/r/medoune24/fil-rouge-result
 - https://hub.docker.com/r/medoune24/fil-rouge-worker
+
+---
+
+## Orchestration avec Kubernetes
+
+Les manifestes sont dans le dossier [`k8s/`](k8s), dans l'ordre où ils doivent être appliqués :
+
+| Fichier | Ressources |
+|---|---|
+| `00-namespace.yaml` | Namespace `fil-rouge` dédié au projet |
+| `01-configmap.yaml` | ConfigMap `fil-rouge-config` : paramètres non sensibles |
+| `secret.example.yaml` | Modèle du Secret `fil-rouge-secret`, avec une valeur fictive (le vrai Secret est créé par Jenkins) |
+| `10-db-statefulset.yaml` | StatefulSet `db` (PostgreSQL), 1 réplique, volume persistant de 1 Gi |
+| `11-redis-deployment.yaml` | Deployment `redis` (file d'attente des votes) |
+| `20-worker-deployment.yaml` | Deployment `worker` (backend), 2 réplicas |
+| `21-vote-deployment.yaml` | Deployment `vote` (frontend, page de vote), 2 réplicas |
+| `22-result-deployment.yaml` | Deployment `result` (frontend, résultats et API `/health`), 2 réplicas |
+| `30-services.yaml` | Services `db`, `redis` (internes), `vote` (NodePort 31000) et `result` (NodePort 31001) |
+
+Aucune valeur sensible n'est commitée : le mot de passe PostgreSQL vient du Secret, créé à partir du credential Jenkins
+`fil-rouge-env`. Le fichier `k8s/secret.yaml` d'un essai manuel est ignoré par Git.
