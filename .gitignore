@@ -25,3 +25,6 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# --- Kubernetes : le vrai Secret ne doit jamais être publié ---
+k8s/secret.yaml
