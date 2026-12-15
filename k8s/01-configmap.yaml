@@ -1,0 +1,15 @@
+# Paramètres NON sensibles de l'application (le mot de passe est dans le Secret)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fil-rouge-config
+  namespace: fil-rouge
+data:
+  APP_AUTEUR: "MEDOUNE BADIANE"
+  OPTION_A: "Cats"
+  OPTION_B: "Dogs"
+  REDIS_HOST: "redis"
+  POSTGRES_HOST: "db"
+  POSTGRES_USER: "postgres"
+  POSTGRES_DB: "postgres"
+  RESULT_URL: "http://localhost:31001"

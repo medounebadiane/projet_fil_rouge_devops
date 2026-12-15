@@ -1,0 +1,7 @@
+# Namespace dédié au projet : toutes les ressources de l'application y sont regroupées
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fil-rouge
+  labels:
+    app.kubernetes.io/part-of: fil-rouge
