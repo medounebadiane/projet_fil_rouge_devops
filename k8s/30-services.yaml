@@ -1,0 +1,65 @@
+# Services : noms stables pour que les composants se trouvent entre eux
+---
+# PostgreSQL : service "headless" associé au StatefulSet (nom DNS "db")
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: fil-rouge
+spec:
+  clusterIP: None
+  selector:
+    app: db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+# Redis : interne au cluster (nom DNS "redis")
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: fil-rouge
+spec:
+  type: ClusterIP
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: 6379
+---
+# Page de vote : ouverte sur la machine au port 31000
+apiVersion: v1
+kind: Service
+metadata:
+  name: vote
+  namespace: fil-rouge
+spec:
+  type: NodePort
+  selector:
+    app: vote
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      nodePort: 31000
+---
+# Page des résultats et API : ouverte sur la machine au port 31001
+apiVersion: v1
+kind: Service
+metadata:
+  name: result
+  namespace: fil-rouge
+spec:
+  type: NodePort
+  # Le temps réel (Socket.io) exige qu'un navigateur reste sur le même Pod
+  sessionAffinity: ClientIP
+  selector:
+    app: result
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      nodePort: 31001
