@@ -1,0 +1,38 @@
+# Frontend : page des résultats et API /health (Node.js). 2 réplicas.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: result
+  namespace: fil-rouge
+  labels:
+    app: result
+    tier: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: result
+  template:
+    metadata:
+      labels:
+        app: result
+        tier: frontend
+    spec:
+      containers:
+        - name: result
+          # Le tag est remplacé par celui du build courant par le pipeline Jenkins
+          image: medoune24/fil-rouge-result:latest
+          ports:
+            - containerPort: 80
+              name: http
+          envFrom:
+            - configMapRef:
+                name: fil-rouge-config
+            - secretRef:
+                name: fil-rouge-secret
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
