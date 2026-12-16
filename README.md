@@ -331,3 +331,22 @@ Les manifestes sont dans le dossier [`k8s/`](k8s), dans l'ordre où ils doivent 
 
 Aucune valeur sensible n'est commitée : le mot de passe PostgreSQL vient du Secret, créé à partir du credential Jenkins
 `fil-rouge-env`. Le fichier `k8s/secret.yaml` d'un essai manuel est ignoré par Git.
+
+### Pipeline de déploiement sur Kubernetes
+
+Le `Jenkinsfile` déploie l'application sur Kubernetes, dans cet ordre :
+
+| # | Étape | Rôle |
+|---|---|---|
+| 1 | Checkout | Récupère le code depuis GitHub |
+| 2 | Build | Construit les images frontend (vote, result) et backend (worker) |
+| 3 | Push Docker Hub | Publie les images taguées avec le numéro du build (et `latest`), **avant** le déploiement |
+| 4 | Secret Kubernetes | Crée ou met à jour le Secret `fil-rouge-secret` à partir du credential `fil-rouge-env` |
+| 5 | Manifestes Kubernetes | Applique Namespace, ConfigMap, StatefulSet et volume, Deployments, puis Services |
+| 6 | Images du build | Met à jour les Deployments avec les tags du build courant (`kubectl set image`) |
+| 7 | Attente des déploiements | `kubectl rollout status` : le pipeline échoue si un déploiement n'est pas disponible |
+| 8 | Smoke test | Vérifie la page de vote (NodePort 31000) et l'API `/health` (NodePort 31001) |
+| 9 | Notification | Message dans la console et par e-mail, en cas de succès comme d'échec |
+
+Credentials Jenkins utilisés : `dockerhub-creds`, `kubeconfig-local` (fichier kubeconfig d'accès au cluster) et `fil-rouge-env`.
+L'image Jenkins (`jenkins/Dockerfile`) contient `kubectl`.
