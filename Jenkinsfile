@@ -1,12 +1,14 @@
 // Pipeline CI/CD du projet fil rouge - Application de vote de MEDOUNE BADIANE
 // Déclenché par un webhook GitHub à chaque mise à jour de la branche main.
+// Parcours : Checkout -> Build -> Push Docker Hub -> Secret K8s -> Manifestes -> Images du build
+//            -> Attente des déploiements -> Smoke test -> Notification
 pipeline {
     agent any
 
     options {
         // Garde uniquement les 10 derniers builds
         buildDiscarder(logRotator(numToKeepStr: '10'))
-        // Empêche deux builds de tourner en même temps (ils utiliseraient les mêmes ports)
+        // Empêche deux builds de tourner en même temps
         disableConcurrentBuilds()
         // Le dépôt est récupéré une seule fois, dans l'étape Checkout
         skipDefaultCheckout()
@@ -21,33 +23,21 @@ pipeline {
         RESULT_IMAGE = "${DOCKERHUB_USER}/fil-rouge-result"
         WORKER_IMAGE = "${DOCKERHUB_USER}/fil-rouge-worker"
 
-        // Déploiement de test : projet Compose et ports séparés de l'application lancée à la main
-        COMPOSE_PROJECT_NAME = 'fil-rouge-ci'
-        VOTE_PORT   = '18080'
-        RESULT_PORT = '18081'
-        RESULT_URL  = 'http://localhost:18081'
-        // Jenkins tourne dans un conteneur : la machine hôte est joignable sous ce nom
-        SMOKE_HOST = 'host.docker.internal'
+        // Kubernetes
+        K8S_NAMESPACE = 'fil-rouge'
+        // Jenkins tourne dans un conteneur : la machine hôte (et ses NodePorts) est joignable sous ce nom
+        SMOKE_HOST  = 'host.docker.internal'
+        VOTE_PORT   = '31000'
+        RESULT_PORT = '31001'
     }
 
     stages {
         stage('Checkout') {
             steps {
-                // Récupère le dépôt GitHub configuré dans le job (Pipeline script from SCM)
                 script {
                     def scmVars = checkout scm
                     echo "Dépôt récupéré : branche ${scmVars.GIT_BRANCH}, commit ${scmVars.GIT_COMMIT}"
                 }
-            }
-        }
-
-        stage('Préparation de la configuration') {
-            steps {
-                // Le fichier .env vient du credential Jenkins "fil-rouge-env" : il n'est jamais commité
-                withCredentials([file(credentialsId: 'fil-rouge-env', variable: 'ENV_FILE')]) {
-                    sh 'cp "$ENV_FILE" .env && chmod 600 .env'
-                }
-                echo 'Fichier .env fourni par Jenkins (contenu masqué)'
             }
         }
 
@@ -60,15 +50,88 @@ pipeline {
                 sh 'docker build -t $RESULT_IMAGE:$IMAGE_TAG ./result'
                 // Backend : worker
                 sh 'docker build -t $WORKER_IMAGE:$IMAGE_TAG ./worker'
-                sh 'docker images --filter "reference=$DOCKERHUB_USER/fil-rouge-*"'
             }
         }
 
-        stage('Deploy') {
+        stage('Push Docker Hub') {
             steps {
-                // Lance l'application avec les images du build, et attend que les services soient prêts
-                sh 'docker compose up -d --no-build --wait --wait-timeout 180'
-                sh 'docker compose ps'
+                // Les images sont publiées AVANT le déploiement, pour que le cluster puisse les télécharger
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
+                                                  usernameVariable: 'DOCKERHUB_LOGIN',
+                                                  passwordVariable: 'DOCKERHUB_TOKEN')]) {
+                    sh 'echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_LOGIN" --password-stdin'
+                }
+                sh '''
+                    for image in $VOTE_IMAGE $RESULT_IMAGE $WORKER_IMAGE; do
+                        docker push $image:$IMAGE_TAG
+                        docker tag $image:$IMAGE_TAG $image:latest
+                        docker push $image:latest
+                    done
+                '''
+            }
+        }
+
+        stage('Secret Kubernetes') {
+            steps {
+                withCredentials([file(credentialsId: 'kubeconfig-local', variable: 'KUBECONFIG'),
+                                 file(credentialsId: 'fil-rouge-env', variable: 'ENV_FILE')]) {
+                    // Le Namespace doit exister avant le Secret
+                    sh 'kubectl apply -f k8s/00-namespace.yaml'
+                    // Seule la valeur sensible va dans le Secret ; elle n'apparaît jamais dans la console
+                    sh '''
+                        grep '^POSTGRES_PASSWORD=' "$ENV_FILE" > secret.env
+                        kubectl create secret generic fil-rouge-secret -n $K8S_NAMESPACE \
+                            --from-env-file=secret.env --dry-run=client -o yaml | kubectl apply -f -
+                        rm -f secret.env
+                    '''
+                }
+            }
+        }
+
+        stage('Manifestes Kubernetes') {
+            steps {
+                withCredentials([file(credentialsId: 'kubeconfig-local', variable: 'KUBECONFIG')]) {
+                    // Ordre cohérent : configuration, base de données, applications, puis Services
+                    sh '''
+                        kubectl apply -f k8s/01-configmap.yaml
+                        kubectl apply -f k8s/10-db-statefulset.yaml
+                        kubectl apply -f k8s/11-redis-deployment.yaml
+                        kubectl apply -f k8s/20-worker-deployment.yaml
+                        kubectl apply -f k8s/21-vote-deployment.yaml
+                        kubectl apply -f k8s/22-result-deployment.yaml
+                        kubectl apply -f k8s/30-services.yaml
+                    '''
+                }
+            }
+        }
+
+        stage('Images du build') {
+            steps {
+                withCredentials([file(credentialsId: 'kubeconfig-local', variable: 'KUBECONFIG')]) {
+                    // Les Deployments utilisent les images taguées avec le numéro du build courant
+                    sh '''
+                        kubectl set image deployment/vote   vote=$VOTE_IMAGE:$IMAGE_TAG     -n $K8S_NAMESPACE
+                        kubectl set image deployment/result result=$RESULT_IMAGE:$IMAGE_TAG -n $K8S_NAMESPACE
+                        kubectl set image deployment/worker worker=$WORKER_IMAGE:$IMAGE_TAG -n $K8S_NAMESPACE
+                    '''
+                }
+            }
+        }
+
+        stage('Attente des déploiements') {
+            steps {
+                withCredentials([file(credentialsId: 'kubeconfig-local', variable: 'KUBECONFIG')]) {
+                    // Échec du pipeline si un déploiement n'est pas disponible à temps
+                    sh '''
+                        kubectl rollout status statefulset/db    -n $K8S_NAMESPACE --timeout=180s
+                        kubectl rollout status deployment/redis  -n $K8S_NAMESPACE --timeout=120s
+                        kubectl rollout status deployment/worker -n $K8S_NAMESPACE --timeout=180s
+                        kubectl rollout status deployment/vote   -n $K8S_NAMESPACE --timeout=180s
+                        kubectl rollout status deployment/result -n $K8S_NAMESPACE --timeout=180s
+                        kubectl wait --for=condition=Available deployment --all -n $K8S_NAMESPACE --timeout=120s
+                        kubectl get pods,pvc,svc -n $K8S_NAMESPACE -o wide
+                    '''
+                }
             }
         }
 
@@ -77,28 +140,9 @@ pipeline {
                 // Frontend : la page de vote répond et affiche le bandeau de bienvenue
                 sh 'curl -fsS --retry 10 --retry-delay 3 --retry-all-errors http://$SMOKE_HOST:$VOTE_PORT/ | grep -q "Bienvenue"'
                 echo "Frontend OK : http://localhost:${VOTE_PORT}/"
-                // API : le point de santé du service result répond {"status":"ok"}
+                // Backend / API : le point de santé du service result répond {"status":"ok"}
                 sh 'curl -fsS --retry 10 --retry-delay 3 --retry-all-errors http://$SMOKE_HOST:$RESULT_PORT/health | grep -q "\\"status\\":\\"ok\\""'
                 echo "API OK : http://localhost:${RESULT_PORT}/health"
-            }
-        }
-
-        stage('Push') {
-            steps {
-                // Connexion à Docker Hub avec le credential "dockerhub-creds" (token jamais affiché)
-                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
-                                                  usernameVariable: 'DOCKERHUB_LOGIN',
-                                                  passwordVariable: 'DOCKERHUB_TOKEN')]) {
-                    sh 'echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_LOGIN" --password-stdin'
-                }
-                // Publication avec le tag du build, puis mise à jour du tag latest
-                sh '''
-                    for image in $VOTE_IMAGE $RESULT_IMAGE $WORKER_IMAGE; do
-                        docker push $image:$IMAGE_TAG
-                        docker tag $image:$IMAGE_TAG $image:latest
-                        docker push $image:latest
-                    done
-                '''
             }
         }
     }
@@ -111,14 +155,12 @@ pipeline {
             script { notifier('SUCCÈS') }
         }
         failure {
-            // En cas d'échec, on arrête le déploiement de test
-            sh 'docker compose down -v --remove-orphans || true'
             script { notifier('ÉCHEC') }
         }
         cleanup {
-            // Nettoyage systématique : déconnexion de Docker Hub et suppression du .env
+            // Nettoyage systématique : déconnexion de Docker Hub et fichiers temporaires
             sh 'docker logout || true'
-            sh 'rm -f .env'
+            sh 'rm -f .env secret.env'
         }
     }
 }
