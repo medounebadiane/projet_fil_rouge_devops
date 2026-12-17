@@ -169,7 +169,7 @@ pipeline {
 // L'adresse est définie dans Jenkins (variable NOTIF_EMAIL), jamais dans le dépôt.
 def notifier(String statut) {
     def sujet = "[Jenkins] ${env.JOB_NAME} #${env.BUILD_NUMBER} : ${statut}"
-    def corps = "Job : ${env.JOB_NAME}\nBuild : #${env.BUILD_NUMBER}\nRésultat : ${statut}\nDétails : ${env.BUILD_URL}"
+    def corps = "Job : ${env.JOB_NAME}\nBuild : #${env.BUILD_NUMBER}\nRésultat : ${statut}\nImages : tag ${env.BUILD_NUMBER} (vote, result, worker)\nSmoke test : http://localhost:31000/ et http://localhost:31001/health\nDétails : ${env.BUILD_URL}"
     echo "NOTIFICATION - ${sujet}"
     if (env.NOTIF_EMAIL) {
         try {
