@@ -19,7 +19,6 @@ Toutes les preuves sont expurgées : aucun mot de passe, token, kubeconfig ni co
 |---|---|---|---|
 | #7 | Manuel | **Succès** | Les 8 étapes réussies, notification console et e-mail de succès |
 | #8 | Rejoué depuis #7 (*Replay*), smoke test volontairement faussé | **Échec** | Arrêt à l'étape Smoke test, notification console et e-mail d'échec |
-| #9 | Manuel | **Succès** | Retour à la normale après l'échec, notification console et e-mail de succès |
 
 Étapes observées dans chaque build réussi : Checkout, Build, Push Docker Hub, Secret Kubernetes, Manifestes Kubernetes,
 Images du build, Attente des déploiements, Smoke test, puis Post Actions (notification et nettoyage).
@@ -33,9 +32,9 @@ Les images sont publiées sur Docker Hub **avant** le déploiement, avec le num�
 
 | Image | Tags publiés |
 |---|---|
-| [medoune24/fil-rouge-vote](https://hub.docker.com/r/medoune24/fil-rouge-vote) | `7`, `8`, `9`, `latest` |
-| [medoune24/fil-rouge-result](https://hub.docker.com/r/medoune24/fil-rouge-result) | `7`, `8`, `9`, `latest` |
-| [medoune24/fil-rouge-worker](https://hub.docker.com/r/medoune24/fil-rouge-worker) | `7`, `8`, `9`, `latest` |
+| [medoune24/fil-rouge-vote](https://hub.docker.com/r/medoune24/fil-rouge-vote) | `7`, `8`, `latest` |
+| [medoune24/fil-rouge-result](https://hub.docker.com/r/medoune24/fil-rouge-result) | `7`, `8`, `latest` |
+| [medoune24/fil-rouge-worker](https://hub.docker.com/r/medoune24/fil-rouge-worker) | `7`, `8`, `latest` |
 
 L'étape « Images du build » met à jour les Deployments avec le tag du build courant (`kubectl set image`).
 
