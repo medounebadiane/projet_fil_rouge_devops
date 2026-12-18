@@ -72,9 +72,9 @@ L'étape « Images du build » met à jour les Deployments avec le tag du build 
 
 ### Build réussi
 
-![Stage View du build réussi #7](captures/k8s-stage-view-succes.png)
+![Stage View du build réussi #9, après l'échec](captures/k8s-stage-view-succes.png)
 
-![Stage View du build réussi #9, après l'échec](captures/k8s-stage-view-succes-apres-echec.png)
+![Stage View du build réussi #7](captures/k8s-stage-view-succes-apres-echec.png)
 
 ![Notification de succès dans la console](captures/k8s-console-notification-succes.png)
 
