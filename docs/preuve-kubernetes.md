@@ -20,7 +20,7 @@ Toutes les preuves sont expurgées : aucun mot de passe, token, kubeconfig ni co
 | #7 | Manuel | **Succès** | Les 8 étapes réussies, notification console et e-mail de succès |
 | #8 | Rejoué depuis #7 (*Replay*), smoke test volontairement faussé | **Échec** | Arrêt à l'étape Smoke test, notification console et e-mail d'échec |
 
-Étapes observées dans chaque build réussi : Checkout, Build, Push Docker Hub, Secret Kubernetes, Manifestes Kubernetes,
+Étapes observées dans le build réussi : Checkout, Build, Push Docker Hub, Secret Kubernetes, Manifestes Kubernetes,
 Images du build, Attente des déploiements, Smoke test, puis Post Actions (notification et nettoyage).
 
 Pour le build en échec, le mot attendu par le smoke test (`Bienvenue`) a été remplacé par `TEXTE_INEXISTANT` dans un
@@ -64,22 +64,20 @@ L'étape « Images du build » met à jour les Deployments avec le tag du build 
 | Smoke test frontend : http://localhost:31000/ | Code 200 et bandeau « Bienvenue » présent |
 | Smoke test API : http://localhost:31001/health | `{"status":"ok"}` |
 | Parcours fonctionnel | Vote sur la page de vote, puis vote affiché sur la page des résultats |
-| Notification de succès | Console et e-mail (`[Jenkins] projet-fil-rouge #N : SUCCÈS`) |
+| Notification de succès | Console et e-mail (`[Jenkins] projet-fil-rouge #7 : SUCCÈS`) |
 | Notification d'échec | Console et e-mail (`[Jenkins] projet-fil-rouge #8 : ÉCHEC`) |
 
 ## Captures
 
-### Build réussi
+### 1. Build réussi #7
 
-![Stage View du build réussi #9, après l'échec](captures/k8s-stage-view-succes.png)
-
-![Stage View du build réussi #7](captures/k8s-stage-view-succes-apres-echec.png)
+![Stage View du build réussi #7](captures/k8s-stage-view-succes.png)
 
 ![Notification de succès dans la console](captures/k8s-console-notification-succes.png)
 
 ![E-mail de succès](captures/k8s-email-succes.png)
 
-### Build en échec
+### 2. Build en échec #8 (smoke test volontairement faussé)
 
 ![Stage View du build en échec #8](captures/k8s-build-echec.png)
 
@@ -89,7 +87,7 @@ L'étape « Images du build » met à jour les Deployments avec le tag du build 
 
 ![E-mail d'échec](captures/k8s-email-echec.png)
 
-### Ressources Kubernetes
+### 3. Ressources Kubernetes
 
 ![Pods prêts](captures/k8s-pods-prets.png)
 
@@ -97,7 +95,7 @@ L'étape « Images du build » met à jour les Deployments avec le tag du build 
 
 ![Deployments, StatefulSet et Services](captures/k8s-deployments-services.png)
 
-### Parcours fonctionnel
+### 4. Parcours fonctionnel
 
 ![Vote sur la page de vote](captures/k8s-parcours-vote.png)
 
