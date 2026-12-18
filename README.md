@@ -350,3 +350,36 @@ Le `Jenkinsfile` déploie l'application sur Kubernetes, dans cet ordre :
 
 Credentials Jenkins utilisés : `dockerhub-creds`, `kubeconfig-local` (fichier kubeconfig d'accès au cluster) et `fil-rouge-env`.
 L'image Jenkins (`jenkins/Dockerfile`) contient `kubectl`.
+
+### Lancer le pipeline Kubernetes
+
+1. Activer Kubernetes dans Docker Desktop (*Settings* → *Kubernetes* → *Enable Kubernetes*, mode kubeadm).
+2. Construire et lancer Jenkins avec `kubectl` (voir « Installation de Jenkins » plus haut).
+3. Créer les 3 credentials dans Jenkins (*Administrer Jenkins* → *Identifiants* → *System* → *Global credentials*) :
+
+| ID | Type | Contenu |
+|---|---|---|
+| `dockerhub-creds` | Username with password | Identifiant et token Docker Hub |
+| `kubeconfig-local` | Secret file | Le kubeconfig de Docker Desktop, avec le serveur `https://kubernetes.docker.internal:6443` pour être joignable depuis le conteneur Jenkins |
+| `fil-rouge-env` | Secret file | Le fichier `.env` ; seul `POSTGRES_PASSWORD` est copié dans le Secret Kubernetes |
+
+4. Lancer le job `projet-fil-rouge` avec **Lancer un build**, ou par un `git push` sur `main` (webhook GitHub via ngrok).
+
+Application déployée : page de vote sur http://localhost:31000, page des résultats et API sur http://localhost:31001.
+
+### Canal de notification
+
+Le pipeline notifie son résultat, en succès comme en échec, **dans la console Jenkins et par e-mail**.
+Le message indique le nom du job, le numéro du build, le résultat, le tag des images, les URLs du smoke test et le lien du build.
+
+Configuration dans Jenkins (*Administrer Jenkins* → *Système*) :
+
+- **Jenkins Location** : adresse e-mail de l'administrateur système (expéditeur).
+- **Propriétés globales** → variable d'environnement `NOTIF_EMAIL` : destinataire des notifications. L'adresse n'est pas dans le dépôt.
+- **Notification par email** : serveur `smtp.gmail.com`, authentification SMTP avec un **mot de passe d'application** Gmail,
+  SSL, port 465. Ce mot de passe reste dans Jenkins.
+
+### Preuves
+
+- Pipeline Jenkins et Docker Compose : [`docs/preuve-jenkins.md`](docs/preuve-jenkins.md)
+- Déploiement Kubernetes : [`docs/preuve-kubernetes.md`](docs/preuve-kubernetes.md)
